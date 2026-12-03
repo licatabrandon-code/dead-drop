@@ -14,6 +14,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0}
+html{background:#07070d}
 body{
   background:radial-gradient(ellipse at top,#171029 0%,#07070d 62%) fixed;
   color:var(--ink);
@@ -118,8 +119,24 @@ dialog li{margin:3px 0}
 dialog li.locked{color:var(--dim)}
 .sep{border:0;border-top:1px dashed var(--line);margin:14px 0}
 
+img.px{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.bob{animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-3px) rotate(-1.5deg)}50%{transform:translateY(-6px) rotate(0)}75%{transform:translateY(-3px) rotate(1.5deg)}}
+#party{display:flex;gap:18px;align-items:flex-end;margin:0 0 12px;padding:6px 4px 0;flex-wrap:wrap}
+#party[hidden]{display:none}
+#party figure{margin:0;text-align:center}
+#party figure img{filter:drop-shadow(0 0 6px rgba(62,242,224,.25))}
+#party figure.hero img{filter:drop-shadow(0 0 8px rgba(255,194,74,.35))}
+#party figcaption{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-top:4px}
+#party figure.hero figcaption{color:var(--amber)}
+.avpick{display:flex;gap:12px;margin:4px 0 14px}
+.avpick button{font:inherit;color:var(--dim);background:#12111e;border:1px solid var(--line);padding:10px 14px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.avpick button.on{border-color:var(--amber);color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.crewcard{align-items:center}
+.crewcard img.px{flex:none;margin-right:2px}
+.title-heroes{display:flex;gap:26px;margin:4px 0 18px}
 @media (max-width:520px){ body{font-size:15px} #screen{padding:16px 14px} .choice .meta{display:none} }
-@media (prefers-reduced-motion:reduce){ .logo:hover,.cursor::after{animation:none} }
+@media (prefers-reduced-motion:reduce){ .logo:hover,.cursor::after,.bob{animation:none} }
 </style>
 </head>
 <body>
@@ -130,6 +147,7 @@ dialog li.locked{color:var(--dim)}
   </header>
 
   <div id="status" hidden></div>
+  <div id="party" hidden></div>
 
   <main id="screen" aria-live="polite">
     <div id="msgs"></div>
@@ -230,6 +248,94 @@ const crewList = s => {
 };
 const routeTime = (s,m) => inCrew(s,"ravi") ? Math.round(m/2) : m;
 
+/* ------------------------------------------------------------------
+   PIXEL AVATARS
+   16x16 busts built from layered character grids. "." is transparent;
+   every other letter is looked up in the sprite's palette. Layers later
+   in the list paint over earlier ones. A dark outline is added at render.
+------------------------------------------------------------------ */
+const L = {
+  base: [
+    "................","................","................",
+    ".....SSSSSS.....","....SSSSSSSS....","....SSSSSSSS....",
+    "....SSESSESS....","...SSSSSSSSSS...","....SSSSSSSS....",
+    ".....SSMMSS.....","......SSSS......","...JJJJSSJJJJ...",
+    "..JJJJJJJJJJJJ..",".JJJJJJJJJJJJJJ.",".JJJJJJJJJJJJJJ.",".JJJJJJJJJJJJJJ."
+  ],
+  short: ["","",".....HHHHHH.....","....HHHHHHHH....","....HHHHHHHH....","....H......H...."],
+  long: ["","",".....HHHHHH.....","....HHHHHHHH....","...HHHHHHHHHH...","...HH......HH...",
+         "...H........H...","...H........H...","...H........H...","...HH......HH...",
+         "...HH......HH...","...HH......HH...","...H........H..."],
+  mohawk: [".......HH.......",".......HH.......","......HHHH......","......HHHH......"],
+  bun: ["......HHHH......","......HHHH......",".....HHHHHH.....","....HHHHHHHH....","....HH....HH...."],
+  spiky: ["","...H..H..H..H...","...HHHHHHHHHH...","....HHHHHHHH....","....HHHHHHHH....","....H......H...."],
+  bob: ["","",".....HHHHHH.....","....HHHHHHHH....","...HHHHHHHHHH...","...HHHHH...HH...",
+        "...HH......HH...","...HH......HH...","...HH......HH...","...HHH....HHH..."],
+  cap: ["",".....CCCCCC.....","....CCCCCCCC....","....CCCCCCCCCCC.","....H......H...."],
+  visor:   ["","","","","","","....VVVVVVVV...."],
+  glasses: ["","","","","","","....GGEGGEGG...."],
+  cybereye:["","","","","","",".........R......"],
+  goggles: ["","","","","....OOOOOOOO...."],
+  earpiece:["","","","","","","","............P..."],
+  earring: ["","","","","","","","","...A............"],
+  collar:  ["","","","","","","","","","","","...AAAA..AAAA..."],
+  harness: ["","","","","","","","","","","","","...........A....","..........A.....",".........A......","........A......."]
+};
+
+const SPRITES = {
+  hero_m: { layers:["short","goggles","collar","harness"],
+            pal:{ S:"#c68642", H:"#16151c", J:"#2b2d42", A:"#ffc24a", O:"#3ef2e0" } },
+  hero_f: { layers:["long","goggles","collar","harness"],
+            pal:{ S:"#e0ac69", H:"#ff3fa4", J:"#2b2d42", A:"#ffc24a", O:"#3ef2e0" } },
+  juno:   { layers:["mohawk","earring","collar"],
+            pal:{ S:"#8d5524", H:"#ffc24a", J:"#7a1c2c", A:"#d8d6e8" } },
+  pixel:  { layers:["spiky","visor"],
+            pal:{ S:"#f1c27d", H:"#3ef2e0", J:"#4b2a6b", V:"#ff3fa4" } },
+  mbeki:  { layers:["bun","glasses","collar"],
+            pal:{ S:"#5c3a21", H:"#0f0e14", J:"#d9d9e3", A:"#3ecf7a", G:"#9fd8ff" } },
+  lin:    { layers:["short","cybereye","collar"],
+            pal:{ S:"#e8b98a", H:"#2a2235", J:"#3b2f12", A:"#d4a017", R:"#ff4d5e" } },
+  ravi:   { layers:["cap","goggles"],
+            pal:{ S:"#a16e4b", H:"#1b1a20", J:"#c2571a", C:"#2f2d38", O:"#ffc24a" } },
+  calla:  { layers:["bob","earpiece","collar"],
+            pal:{ S:"#f3d2b3", H:"#e6e6f0", J:"#3a3a48", A:"#f4f4f8", P:"#3ef2e0" } }
+};
+
+const spriteCache = {};
+function shade(hex, f){
+  const n = parseInt(hex.slice(1),16);
+  const c = [n>>16, (n>>8)&255, n&255].map(v => Math.max(0, Math.min(255, Math.round(v*f))));
+  return "#" + c.map(v => v.toString(16).padStart(2,"0")).join("");
+}
+function spriteURL(id){
+  if(spriteCache[id]) return spriteCache[id];
+  const sp = SPRITES[id];
+  const grid = L.base.map(r => r.split(""));
+  sp.layers.forEach(name => L[name].forEach((row, y) => {
+    for(let x = 0; x < row.length; x++) if(row[x] !== ".") grid[y][x] = row[x];
+  }));
+  const pal = Object.assign({ E:"#111018", M:shade(sp.pal.S, .72) }, sp.pal);
+  const cv = document.createElement("canvas"); cv.width = 18; cv.height = 18;
+  const g = cv.getContext("2d");
+  const filled = (x,y) => y>=0 && y<16 && x>=0 && x<16 && grid[y][x] !== "." && pal[grid[y][x]];
+  g.fillStyle = "#05040a";                                     // outline pass
+  for(let y=-1;y<=16;y++) for(let x=-1;x<=16;x++){
+    if(filled(x,y)) continue;
+    if(filled(x+1,y)||filled(x-1,y)||filled(x,y+1)||filled(x,y-1)) g.fillRect(x+1,y+1,1,1);
+  }
+  for(let y=0;y<16;y++) for(let x=0;x<16;x++){               // color pass
+    const ch = grid[y][x]; if(ch === "." || !pal[ch]) continue;
+    g.fillStyle = pal[ch]; g.fillRect(x+1,y+1,1,1);
+  }
+  g.fillStyle = "rgba(0,0,0,.22)";                             // simple jacket shading
+  for(let y=12;y<16;y++) for(let x=1;x<4;x++) if(grid[y][x]==="J") g.fillRect(x+1,y+1,1,1);
+  return (spriteCache[id] = cv.toDataURL());
+}
+function avatarImg(id, size, cls){
+  return `<img class="px ${cls||""}" src="${spriteURL(id)}" width="${size}" height="${size}" alt="">`;
+}
+const heroSprite = s => (s && s.avatar === "f") ? "hero_f" : "hero_m";
+
 const BACKGROUNDS = {
   corp:   { grit:1, wire:1, talk:2, cred:300, items:{ fakeid:1 } },
   street: { grit:3, wire:0, talk:1, cred:150, items:{ medpatch:2 } },
@@ -274,7 +380,7 @@ function newState(){
     name:"Kestrel", bg:null, grit:1, wire:1, talk:1,
     hp:10, maxHp:10, cred:0, heat:0, time:START_TIME,
     inv:{}, flags:{}, scene:"name", msgs:[], combat:null,
-    crew:[], pick:[], linUsed:0
+    crew:[], pick:[], linUsed:0, avatar:"m"
   };
 }
 function setBg(s, key){
@@ -997,6 +1103,7 @@ function typeOut(paras, done){
 
 function renderStatus(){
   const st = $("status");
+  renderParty();
   if(!S || S.scene === "name" || S.scene === "bg"){ st.hidden = true; return; }
   st.hidden = false;
   const low = S.hp <= 3;
@@ -1008,6 +1115,19 @@ function renderStatus(){
     <div class="stat"><label>Heat</label><div class="pips">${[0,1,2,3,4].map(i=>`<span class="${i<S.heat?"on":""}"></span>`).join("")}</div></div>
     <div class="stat"><label>Clock</label><b class="${late?"late":""}">${clock(S.time)}</b> <span style="color:var(--dim)">/ 06:00</span></div>
     <div class="stat"><label>Grit/Wire/Talk</label><b>${S.grit} · ${S.wire} · ${S.talk}</b></div>`;
+}
+
+function renderParty(){
+  const pt = $("party");
+  if(!S || S.scene === "name"){ pt.hidden = true; pt.innerHTML = ""; return; }
+  const members = [{ id:heroSprite(S), name:S.name, hero:true }]
+    .concat((S.crew||[]).map(id => ({ id, name:shortName(id) })));
+  const key = members.map(m => m.id + m.name).join("|");
+  if(pt.dataset.key === key && !pt.hidden) return;   // don't restart the animation every render
+  pt.dataset.key = key; pt.hidden = false;
+  pt.innerHTML = members.map((m, i) =>
+    `<figure class="${m.hero ? "hero" : ""}"><div class="bob" style="animation-delay:${(-i*0.45).toFixed(2)}s">${avatarImg(m.id, m.hero ? 72 : 56)}</div><figcaption>${esc(m.name)}</figcaption></figure>`
+  ).join("");
 }
 
 function renderInv(isEnd){
@@ -1098,6 +1218,16 @@ function showChoices(sc, isEnd){
   box.innerHTML = "";
 
   if(sc.input){
+    if(!S.avatar) S.avatar = "m";
+    const pick = document.createElement("div"); pick.className = "avpick";
+    [["m","Him"],["f","Her"]].forEach(([v, label], i) => {
+      const b = document.createElement("button"); b.type = "button";
+      b.className = S.avatar === v ? "on" : "";
+      b.innerHTML = `<div class="bob" style="animation-delay:${-i*0.6}s">${avatarImg(v === "f" ? "hero_f" : "hero_m", 80)}</div>${label}`;
+      b.onclick = () => { S.avatar = v; pick.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); };
+      pick.appendChild(b);
+    });
+    $("extra").appendChild(pick);
     const wrap = document.createElement("div"); wrap.className = "namebox";
     wrap.innerHTML = `<input id="nameIn" maxlength="16" placeholder="KESTREL" aria-label="Callsign" autocomplete="off"><button class="choice primary" type="button" id="nameGo"><span class="lbl">Log in</span></button>`;
     $("extra").appendChild(wrap);
@@ -1121,6 +1251,7 @@ function showChoices(sc, isEnd){
         quickRefresh();
       });
       b.classList.add("crewcard"); if(on) b.classList.add("on");
+      b.querySelector(".k").insertAdjacentHTML("afterend", avatarImg(id, 48, on ? "bob" : ""));
       const lbl = b.querySelector(".lbl");
       lbl.innerHTML = `<b></b> <span class="role"></span><span class="perk"></span>`;
       lbl.querySelector("b").textContent = c.name;
@@ -1166,10 +1297,11 @@ function showChoices(sc, isEnd){
 function titleScreen(){
   S = null; lastRendered = null;
   if(typing) typing.finish();
-  $("status").hidden = true; $("inv").innerHTML = ""; $("msgs").innerHTML = ""; $("combat").innerHTML = "";
+  $("status").hidden = true; $("party").hidden = true; $("inv").innerHTML = ""; $("msgs").innerHTML = ""; $("combat").innerHTML = "";
   $("text").innerHTML = `<pre class="title-art">  ▄▄▄  ▄▄▄▄  ▄▄▄  ▄▄▄     ▄▄▄  ▄▄▄   ▄▄▄  ▄▄▄
   █  █ █▄▄  █▄▄█ █  █    █  █ █▄▄▀ █   █ █▄▄█
   █▄▄▀ █▄▄▄ █  █ █▄▄▀    █▄▄▀ █  █ █▄▄▄█ █</pre>
+  <div class="title-heroes"><div class="bob">${avatarImg("hero_m",80)}</div><div class="bob" style="animation-delay:-1.3s">${avatarImg("hero_f",80)}</div></div>
   <p>Sable City, 02:00. It's raining, like always.</p>
   <p>You're a courier. Tonight's job: one sealed case, one address at the top of the Halcyon Spire, and one rule.</p>
   <p class="sys">&gt; DON'T OPEN THE CASE.</p>`;
