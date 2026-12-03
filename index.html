@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEAD DROP: a courier story</title>
+<meta name="description" content="A cyberpunk text RPG. Deliver the package. Don't open it.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/600.css">
+<style>
+:root{
+  --bg:#07070d; --panel:#0e0d18; --ink:#dcdaea; --dim:#8d89a8;
+  --cyan:#3ef2e0; --mag:#ff3fa4; --amber:#ffc24a; --red:#ff4d5e; --line:#2a2640;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:radial-gradient(ellipse at top,#171029 0%,#07070d 62%) fixed;
+  color:var(--ink);
+  font-family:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  font-size:16px; line-height:1.65; min-height:100vh;
+}
+body::after{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:50;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px);
+}
+#app{max-width:780px;margin:0 auto;padding:22px 18px 48px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{
+  font-size:clamp(26px,6.5vw,40px); font-weight:600; letter-spacing:.32em; margin:4px 0;
+  color:var(--cyan); text-shadow:0 0 14px rgba(62,242,224,.45),2px 0 0 rgba(255,63,164,.75);
+  cursor:default; user-select:none;
+}
+.logo:hover{animation:glitch .35s steps(2) 2}
+@keyframes glitch{
+  0%{transform:translate(0)} 25%{transform:translate(-2px,1px);text-shadow:-3px 0 var(--mag),3px 0 var(--cyan)}
+  50%{transform:translate(2px,-1px)} 75%{transform:translate(-1px,0)} 100%{transform:translate(0)}
+}
+.tag{color:var(--dim);font-size:12px;letter-spacing:.22em;text-transform:uppercase}
+
+#status{
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:10px 14px;
+  border:1px solid var(--line); background:rgba(14,13,24,.85); padding:10px 14px; margin:14px 0 12px; font-size:13px;
+}
+#status[hidden]{display:none}
+.stat label{display:block;color:var(--dim);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase}
+.stat b{font-weight:600}
+.bar{height:6px;background:#1d1a2e;margin-top:5px}
+.bar i{display:block;height:100%;background:var(--cyan);box-shadow:0 0 8px rgba(62,242,224,.6);transition:width .3s}
+.bar.low i{background:var(--red);box-shadow:0 0 8px rgba(255,77,94,.6)}
+.pips span{display:inline-block;width:11px;height:11px;margin:5px 3px 0 0;border:1px solid var(--mag)}
+.pips span.on{background:var(--mag);box-shadow:0 0 6px var(--mag)}
+.late{color:var(--red)}
+
+#screen{border:1px solid var(--line);background:rgba(14,13,24,.88);padding:20px 22px;min-height:320px;position:relative}
+#text p{margin:0 0 14px;white-space:pre-wrap}
+#text p.sys{color:var(--cyan)}
+#text p.wren{color:#9fd8ff;font-style:italic}
+.cursor::after{content:"▌";color:var(--cyan);animation:blink 1s steps(1) infinite;margin-left:1px}
+@keyframes blink{50%{opacity:0}}
+.skip-hint{position:absolute;right:14px;bottom:8px;font-size:11px;color:var(--dim);letter-spacing:.1em}
+
+.msg{border-left:3px solid var(--amber);color:var(--amber);padding:6px 10px;margin:0 0 12px;background:rgba(255,194,74,.06);font-size:13.5px}
+.msg.ok{border-color:var(--cyan);color:var(--cyan);background:rgba(62,242,224,.06)}
+.msg.bad{border-color:var(--red);color:var(--red);background:rgba(255,77,94,.07)}
+
+#choices{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.choice{
+  font:inherit; color:inherit; text-align:left; display:flex; gap:10px; align-items:flex-start;
+  cursor:pointer; padding:10px 12px; border:1px solid var(--line); background:#13111f; transition:.12s;
+}
+.choice:hover,.choice:focus-visible{outline:none;border-color:var(--cyan);background:#17152a;box-shadow:inset 0 0 0 1px var(--cyan)}
+.choice .k{color:var(--mag);min-width:1.3em;font-weight:600}
+.choice .lbl{flex:1}
+.choice .meta{color:var(--dim);font-size:12px;white-space:nowrap;padding-left:8px;padding-top:2px}
+.choice[disabled]{opacity:.36;cursor:not-allowed;box-shadow:none;border-color:var(--line)}
+.choice.primary{border-color:var(--mag)}
+
+.enemy{border:1px solid rgba(255,77,94,.5);background:rgba(255,77,94,.05);padding:10px 12px;margin:0 0 12px}
+.enemy .name{color:var(--red);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:14px}
+.enemy .bar i{background:var(--red);box-shadow:0 0 8px rgba(255,77,94,.6)}
+.clog{font-size:13px;color:var(--dim);margin:8px 0 0;padding:0;list-style:none}
+.clog li{margin:2px 0}
+.clog li.hit{color:var(--cyan)} .clog li.hurt{color:var(--red)}
+
+.ending{border:1px solid var(--mag);padding:14px;margin:6px 0 14px;text-align:center;color:var(--mag);letter-spacing:.14em;text-transform:uppercase;font-size:14px;box-shadow:0 0 18px rgba(255,63,164,.18)}
+.ending small{display:block;color:var(--dim);letter-spacing:.1em;margin-top:4px;text-transform:none}
+
+#inv{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;min-height:10px}
+.chip{font-size:12.5px;border:1px solid var(--line);padding:4px 9px;background:#100f1b;color:var(--ink)}
+.chip.case{border-color:var(--amber);color:var(--amber)}
+.chip.crew{border-color:var(--mag);color:var(--mag)}
+.crewcard .lbl b{color:var(--ink)} .crewcard .role{color:var(--mag);font-size:13px} .crewcard .perk{display:block;color:var(--dim);font-size:13px;margin-top:3px}
+.crewcard.on{border-color:var(--mag);background:#1c1226;box-shadow:inset 0 0 0 1px var(--mag)} .crewcard.on .meta{color:var(--mag)}
+.chip.key{border-color:#9fd8ff;color:#9fd8ff}
+.chip button{font:inherit;font-size:11px;margin-left:6px;background:none;border:1px solid var(--cyan);color:var(--cyan);cursor:pointer;padding:0 5px}
+
+footer{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+footer button,.btn{
+  font:inherit;font-size:12px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;
+  color:var(--dim);background:transparent;border:1px solid var(--line);padding:6px 10px;
+}
+footer button:hover,.btn:hover{color:var(--cyan);border-color:var(--cyan)}
+
+.namebox{display:flex;gap:8px;margin:6px 0 4px;flex-wrap:wrap}
+.namebox input{
+  font:inherit;flex:1;min-width:180px;background:#0b0a14;color:var(--cyan);border:1px solid var(--line);padding:10px 12px;letter-spacing:.12em;text-transform:uppercase
+}
+.namebox input:focus{outline:none;border-color:var(--cyan)}
+
+.title-art{color:var(--mag);font-size:13px;line-height:1.25;white-space:pre;overflow-x:auto;margin:0 0 16px;text-shadow:0 0 8px rgba(255,63,164,.35)}
+
+dialog{background:#0e0d18;color:var(--ink);border:1px solid var(--mag);max-width:520px;width:92%;padding:18px 20px;font:inherit}
+dialog::backdrop{background:rgba(4,3,10,.75)}
+dialog h2{margin:0 0 10px;font-size:15px;letter-spacing:.2em;color:var(--mag);text-transform:uppercase}
+dialog ol{padding-left:22px;margin:0 0 14px}
+dialog li{margin:3px 0}
+dialog li.locked{color:var(--dim)}
+.sep{border:0;border-top:1px dashed var(--line);margin:14px 0}
+
+@media (max-width:520px){ body{font-size:15px} #screen{padding:16px 14px} .choice .meta{display:none} }
+@media (prefers-reduced-motion:reduce){ .logo:hover,.cursor::after{animation:none} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo" title="DEAD DROP">DEAD DROP</div>
+    <div class="tag">Sable City // courier network</div>
+  </header>
+
+  <div id="status" hidden></div>
+
+  <main id="screen" aria-live="polite">
+    <div id="msgs"></div>
+    <div id="combat"></div>
+    <div id="text"></div>
+    <div id="extra"></div>
+    <div id="choices"></div>
+    <div class="skip-hint" id="skipHint" hidden>click / space to skip</div>
+  </main>
+
+  <div id="inv"></div>
+
+  <footer>
+    <button id="btnMenu" type="button">Title</button>
+    <button id="btnEndings" type="button">Endings</button>
+    <button id="btnSpeed" type="button">Text: normal</button>
+  </footer>
+</div>
+
+<dialog id="dlg"></dialog>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------
+   STORAGE (wrapped: storage can be unavailable or throw)
+------------------------------------------------------------------ */
+const SAVE_KEY = "deaddrop.save.v1";
+const END_KEY  = "deaddrop.endings.v1";
+const SPEED_KEY = "deaddrop.speed.v1";
+const store = {
+  get(k){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+
+/* ------------------------------------------------------------------
+   CONSTANTS
+------------------------------------------------------------------ */
+const START_TIME = 120;   // 02:00
+const DEADLINE   = 360;   // 06:00
+
+const ITEMS = {
+  medpatch: { name:"Medpatch",          desc:"Restores 5 integrity.",                       price:100 },
+  smoke:    { name:"Smoke Grenade",     desc:"Guaranteed escape from a fight.",              price:150 },
+  spike:    { name:"Ghost Spike",       desc:"One-shot intrusion: 6 damage to anything wired.", price:250 },
+  fakeid:   { name:"Forged Halcyon ID", desc:"Gets you waved through corporate checkpoints.", price:400 },
+  lullaby:  { name:"Lullaby",           desc:"A Ghost Choir payload with a little painted bird on it." }
+};
+
+const ENDINGS = [
+  { id:"lullaby",      title:"Lullaby" },
+  { id:"broadcast",    title:"Pirate Radio" },
+  { id:"fugitive",     title:"Two for the Road" },
+  { id:"professional", title:"Professional" },
+  { id:"loose",        title:"Loose End" },
+  { id:"easymoney",    title:"Easy Money" },
+  { id:"sellout",      title:"Market Value" },
+  { id:"late",         title:"Missed the Drop" },
+  { id:"sleep",        title:"Sleep In" },
+  { id:"dead",         title:"Flatline" }
+];
+
+/* The crew: pick 3 of 6 per run. apply() runs once when the crew is locked in. */
+const CREW = {
+  juno:  { name:"Juno \"Jackhammer\" Reyes", role:"Muscle",
+           perk:"+1 GRIT. Fight move: Haymaker (5 damage, once per fight). Can stare down the Rustmouth.",
+           apply:s=>{ s.grit++; } },
+  pixel: { name:"Pixel", role:"Hacker",
+           perk:"+1 WIRE. Fight move: Blackout (4 damage to anything wired, once per fight). Can ghost the Maglev scanner.",
+           apply:s=>{ s.wire++; } },
+  mbeki: { name:"Dr. Ada Mbeki", role:"Street medic",
+           perk:"+3 max integrity. Fight move: Patch Up (+4 integrity, no counterattack, once per fight). Heals you 2 after every fight.",
+           apply:s=>{ s.maxHp += 3; s.hp += 3; } },
+  lin:   { name:"\"Lucky\" Lin", role:"Gambler",
+           perk:"Automatically rerolls your first two failed rolls each run, in or out of a fight." },
+  ravi:  { name:"Ravi \"Ghostwheel\" Sethi", role:"Driver",
+           perk:"Routes to the Spire take half the time. Can outrun a Halcyon hunter team." },
+  calla: { name:"Calla Voss", role:"Ex-Halcyon fixer",
+           perk:"+1 TALK. Has dirt on Agent Sorel. Scrubs 1 Heat off your trail before you reach the Spire.",
+           apply:s=>{ s.talk++; } }
+};
+/* What the first crew member you picked says when the case starts talking. */
+const CREW_REACT = {
+  juno:  `Juno stares at the case like it owes her money. "I'm not punching a lunchbox. Somebody tell me I don't have to punch a lunchbox."`,
+  pixel: `Pixel is already leaning in, eyes lit up. "Oh, that's a real one. That's not a chatbot. That's a whole person in there."`,
+  mbeki: `Dr. Mbeki puts two fingers on the case like she's checking for a pulse. "She's frightened," she says quietly. "Listen to her."`,
+  lin:   `Lin laughs, short and nervous. "I'd have bet ten to one it was drugs. I'd have lost."`,
+  ravi:  `Ravi glances back from the driver's seat. "Cargo that talks is cargo that has opinions about the route. I hate that."`,
+  calla: `Calla goes very still. "WREN," she says. "They told us she was decommissioned. I signed the press release."`
+};
+const CREW_ORDER =["juno","pixel","mbeki","lin","ravi","calla"];
+const inCrew = (s,id) => (s.crew||[]).includes(id);
+const shortName = id => ({ juno:"Juno", pixel:"Pixel", mbeki:"Mbeki", lin:"Lin", ravi:"Ravi", calla:"Calla" })[id];
+const crewList = s => {
+  const n = (s.crew||[]).map(shortName);
+  return n.length < 2 ? (n[0]||"") : n.slice(0,-1).join(", ") + " and " + n[n.length-1];
+};
+const routeTime = (s,m) => inCrew(s,"ravi") ? Math.round(m/2) : m;
+
+const BACKGROUNDS = {
+  corp:   { grit:1, wire:1, talk:2, cred:300, items:{ fakeid:1 } },
+  street: { grit:3, wire:0, talk:1, cred:150, items:{ medpatch:2 } },
+  net:    { grit:0, wire:3, talk:1, cred:200, items:{ spike:1 } }
+};
+
+/* ------------------------------------------------------------------
+   HELPERS
+------------------------------------------------------------------ */
+const has  = (s,i) => (s.inv[i]||0) > 0;
+const give = (s,i,n=1) => { s.inv[i] = (s.inv[i]||0) + n; };
+const take = (s,i,n=1) => { s.inv[i] = Math.max(0,(s.inv[i]||0) - n); if(!s.inv[i]) delete s.inv[i]; };
+const pad  = n => String(n).padStart(2,"0");
+const clock = m => pad(Math.floor(m/60)%24) + ":" + pad(m%60);
+const d6 = () => 1 + Math.floor(Math.random()*6);
+const STAT_NAMES = { grit:"GRIT", wire:"WIRE", talk:"TALK" };
+
+function chance(stat, dc){
+  let ok = 0;
+  for(let a=1;a<=6;a++) for(let b=1;b<=6;b++) if(a+b+stat >= dc) ok++;
+  return Math.round(ok/36*100);
+}
+function roll(s, stat, dc){
+  const once = () => {
+    const a = d6(), b = d6(), v = s[stat], total = a+b+v, ok = total >= dc;
+    return { ok, crit: a===6 && b===6, text:`${a}+${b} +${v} ${STAT_NAMES[stat]} = ${total} vs ${dc} ▸ ${ok ? "SUCCESS" : "FAIL"}` };
+  };
+  const r = once();
+  r.text = "ROLL ▸ " + r.text;
+  if(!r.ok && inCrew(s,"lin") && (s.linUsed||0) < 2){
+    s.linUsed = (s.linUsed||0) + 1;
+    const r2 = once();
+    r2.text = r.text + `  ·  LIN REROLLS (${2 - s.linUsed} left) ▸ ` + r2.text;
+    return r2;
+  }
+  return r;
+}
+function say(s, t, cls){ s.msgs.push({ t, cls: cls||"" }); }
+
+function newState(){
+  return {
+    name:"Kestrel", bg:null, grit:1, wire:1, talk:1,
+    hp:10, maxHp:10, cred:0, heat:0, time:START_TIME,
+    inv:{}, flags:{}, scene:"name", msgs:[], combat:null,
+    crew:[], pick:[], linUsed:0
+  };
+}
+function setBg(s, key){
+  const b = BACKGROUNDS[key];
+  s.bg = key; s.grit = b.grit; s.wire = b.wire; s.talk = b.talk; s.cred = b.cred;
+  for(const k in b.items) give(s,k,b.items[k]);
+}
+
+/* A shop is a list of repeatable buy choices that keep you in the same scene. */
+function shop(list){
+  return list.map(id => {
+    const it = ITEMS[id];
+    return {
+      t:`Buy ${it.name}: ${it.desc}`,
+      meta:`${it.price}¢`,
+      if: s => s.cred >= it.price,
+      fx: s => { s.cred -= it.price; give(s,id); },
+      msg:`Bought ${it.name}.`, cls:"ok"
+    };
+  });
+}
+
+/* ------------------------------------------------------------------
+   STORY
+   Scene fields:
+     text(s)      -> string; blank lines split paragraphs.
+                     Paragraphs starting with ">" render as terminal text,
+                     with "~" as WREN's voice.
+     choices(s)   -> [{ t, go, time, fx, msg, cls, if, when, check, meta }]
+                     if:   shown but disabled when false
+                     when: hidden when false
+                     check:{ stat, dc, ok, no, okFx, noFx, okMsg, noMsg }
+     combat       -> { name, hp, dmg, hackable, talkDc, win, winFx, winMsg, flee, fleeFx, fleeMsg }
+     redirect(s)  -> scene id to jump to instead (or null)
+     ending       -> ending id
+------------------------------------------------------------------ */
+const SCENES = {
+
+/* ---------- SETUP ---------- */
+name: {
+  input:true,
+  text: () => `> SABLE CITY GRID // COURIER NETWORK
+> AUTHENTICATING...
+
+The terminal wants a callsign. Couriers don't use real names. Real names get people killed.`
+},
+
+bg: {
+  text: s => `> CALLSIGN ACCEPTED: ${s.name.toUpperCase()}
+
+Every courier in Sable City was something else first. Before the rain got into your bones, you were...`,
+  choices: () => [
+    { t:"A corporate courier. You still have a forged Halcyon ID and a smile that opens doors.", meta:"GRIT 1 · WIRE 1 · TALK 2", fx:s=>setBg(s,"corp"), go:"call" },
+    { t:"A street runner. You've outrun everything this city has thrown at you. Mostly.", meta:"GRIT 3 · WIRE 0 · TALK 1", fx:s=>setBg(s,"street"), go:"call" },
+    { t:"A burned netrunner. Your implants are scarred but your hands still remember the code.", meta:"GRIT 0 · WIRE 3 · TALK 1", fx:s=>setBg(s,"net"), go:"call" }
+  ]
+},
+
+/* ---------- THE JOB ---------- */
+call: {
+  text: s => `> 02:00 // UNDERCROFT, BLOCK 17
+
+The rain in the Undercroft never falls straight. It comes sideways off the cooling towers, warm and oily. Your capsule's ceiling is forty centimeters from your face when the comm buzzes.
+
+It's Mama Oyelaran, the only fixer in the Undercroft who still calls you by your callsign.
+
+"${s.name}. Clean job. Pickup at Dock 9, drop at Halcyon Spire, Suite 8800. Deadline six a.m. Pay is five thousand."
+
+Five thousand is six months of rent. Five thousand is also a warning.
+
+"One rule," she says. "Don't open the case. The client said it twice."`,
+  choices: () => [
+    { t:"Take the job.", cls:"ok", msg:"Advance received: +500¢", fx:s=>{ s.cred += 500; }, go:"crew" },
+    { t:"Ask who the client is.", go:"call_ask" },
+    { t:"Hang up. Go back to sleep.", go:"end_sleep" }
+  ]
+},
+
+call_ask: {
+  text: s => `"Anonymous. Paid through three shells and a church." A pause, and the sound of her lighting something. "Paid a lot, ${s.name}. More than a delivery should cost. Either that's good news or it's very bad news."`,
+  choices: () => [
+    { t:"Take the job anyway.", cls:"ok", msg:"Advance received: +500¢", fx:s=>{ s.cred += 500; }, go:"crew" },
+    { t:"Very bad news. Hang up.", go:"end_sleep" }
+  ]
+},
+
+crew: {
+  crewPick:true,
+  text: () => `Nobody runs a five-thousand-cred job solo. You've got six numbers in your comm you trust, more or less.
+
+The job pays enough for three. Choose your crew.`
+},
+
+capsule: {
+  text: s => `${crewList(s)} meet you at the bottom of the stairwell, already dripping. You pull on your rain shell and buckle the courier harness across your chest. On the way out you pass Saint Ozzy's stall, wedged into a dead elevator shaft. Ozzy is mostly chrome below the neck and entirely gossip above it.
+
+"Big job tonight, ${s.name}? You've got your big-job face on." He spreads his wares across a damp towel. "Cash only. Prayers accepted but not as payment."`,
+  choices: () => [
+    ...shop(["medpatch","smoke","spike","fakeid"]),
+    { t:"Head for Dock 9.", time:25, go:"dock9", cls:"primary" }
+  ]
+},
+
+dock9: {
+  text: () => `> 02:25 // DOCK 9
+
+Dock 9 is a graveyard of shipping containers stacked into the fog. Your client waits under a dead floodlight: a thin man in a soaked lab coat, burn scars climbing his neck like ivy.
+
+He's holding a matte-black case the size of a lunchbox. He holds it like it might bite him, or like he might start crying.
+
+"You're the courier." It isn't a question. "Take it. Please. Before they..." He stops himself.
+
+The case is warm in your hands. Something inside hums at a frequency you feel in your teeth.`,
+  choices: s => [
+    { t:"Ask him what's inside.", fx:s=>{s.flags.hasCase=true;},
+      check:{ stat:"talk", dc:8, ok:"dock9_talk", no:"dock9_leave",
+              okMsg:"He cracks.", noMsg:"He shakes his head and backs into the fog. \"Just take it where it's going.\"" } },
+    { t:"Scan the case with your implant.", fx:s=>{s.flags.hasCase=true;},
+      check:{ stat:"wire", dc:8, ok:"dock9_leave", no:"dock9_leave",
+              okFx:s=>{ s.flags.scanned = true; },
+              okMsg:"SCAN ▸ Active neural lattice. Halcyon-grade shielding. Whatever is in here is thinking.",
+              noMsg:"Your scan slides off military-grade shielding. All you get is a headache." } },
+    { t:"Take the case. No questions.", fx:s=>{s.flags.hasCase=true;}, go:"dock9_leave" }
+  ]
+},
+
+dock9_talk: {
+  text: () => `"Teller. My name's Teller. I was an engineer at Halcyon." He swallows. "It's not a weapon. It's not drugs. It's evidence, and it's more than that."
+
+He grips your wrist. "If it talks to you, and it might, listen to it. Promise me."
+
+A searchlight sweeps across the containers. Teller lets go and runs, coat flapping, and the fog takes him.`,
+  choices: () => [
+    { t:"Get out of here.", fx:s=>{ s.flags.metTeller = true; }, go:"dock9_leave" }
+  ]
+},
+
+dock9_leave: {
+  text: () => `You clip the case to your harness. Halfway out of the dock, a drone the size of a moth drops in front of your face and projects a pale glyph: a singing mouth. The Ghost Choir.
+
+> WE KNOW WHAT YOU CARRY.
+> IT DOES NOT BELONG TO THEM.
+> IF YOU WANT THE TRUTH, PING US.
+
+The drone hovers and waits.`,
+  choices: () => [
+    { t:"Ping back.", time:5, fx:s=>{ s.flags.choirContact = true; }, msg:"The drone blinks twice and dissolves into the rain. A contact key appears in your HUD.", cls:"ok", go:"route" },
+    { t:"Swat it out of the air.", time:5, msg:"It crunches against a container. Somewhere, someone sighs.", go:"route" }
+  ]
+},
+
+route: {
+  text: s => `The Spire stands over Sable City like a knife stuck in a table. Its upper floors are lost in cloud.
+
+It's ${clock(s.time)}. You have until 06:00, and there are three ways up from the Undercroft.`,
+  choices: s => [
+    { t:"The Maglev. Fast and clean, and crawling with Halcyon security.", time:routeTime(s,20), go:"maglev" },
+    { t:(inCrew(s,"ravi") ? "Ravi drives you through the Sprawl Markets." : "Street level through the Sprawl Markets.") + " Rustmouth gang turf.", time:routeTime(s,40), go:"market" },
+    { t:"The old maintenance tunnels. Slow and dark. Ghost Choir country.", time:routeTime(s,70), go:"tunnel" }
+  ]
+},
+
+/* ---------- ROUTE A: MAGLEV ---------- */
+maglev: {
+  text: () => `Ashgrove Station gleams like an operating theater. A Halcyon checkpoint guards the platform: a body scanner, two guards, and a sniffer drone sweeping every bag.
+
+Your case is going to light that scanner up like a festival.`,
+  choices: s => [
+    { t:"Pixel ghosts the scanner from a bench across the concourse.", when:s=>inCrew(s,"pixel"), time:5, cls:"ok",
+      msg:"Pixel's fingers twitch. Every scanner on the platform reboots at once. \"Go, go, go.\"", go:"maglev_train" },
+    { t:"Flash the forged ID and take the priority lane.", if:s=>has(s,"fakeid"), meta: has(s,"fakeid") ? "" : "needs ID",
+      time:5, msg:"The guard straightens up and waves you through. Priority citizens don't get their bags scanned.", cls:"ok", go:"maglev_train" },
+    { t:"Jump the turnstile and sprint for the doors.",
+      check:{ stat:"grit", dc:8, ok:"maglev_train", no:"fight_guard",
+              okMsg:"You vault the gate and vanish into the crowd before the alarm finishes its first whoop.",
+              noFx:s=>{ s.heat += 2; }, noMsg:"You clip the gate and sprawl across the platform. A guard is already on you. HEAT +2" } },
+    { t:"Hack the scanner.",
+      check:{ stat:"wire", dc:9, ok:"maglev_train", no:"fight_guard",
+              okMsg:"The scanner reads your case as \"lunchbox, contents: lunch.\" Technically true, for someone.",
+              noFx:s=>{ s.heat += 1; }, noMsg:"The scanner screams. So much for subtle. HEAT +1" } },
+    { t:"Bad idea. Take the streets instead.", meta:"+30 min", time:30, go:"market" }
+  ]
+},
+
+fight_guard: {
+  text: () => `A checkpoint guard in a white Halcyon shell steps between you and the train, shock baton humming. "Drop the case. Hands where I can see them."`,
+  combat:{ name:"Halcyon Checkpoint Guard", hp:6, dmg:2, hackable:true, talkDc:10,
+           win:"maglev_train", winFx:s=>{ s.heat += 1; }, winMsg:"The guard folds. You're on the train as the doors seal. HEAT +1",
+           flee:"market", fleeFx:s=>{ s.time += 20; }, fleeMsg:"You bolt back up to the street. Plan B: the Sprawl." }
+},
+
+maglev_train: {
+  text: s => `The train slides out over the city, silent as a held breath. Neon smears across the windows.
+
+Across from you sits a woman in a charcoal suit with silver eyes. She hasn't blinked since you sat down.
+
+"Agent Sorel, Halcyon Asset Recovery," she says pleasantly. "You're carrying our property, ${s.name}. I could take it. I'd rather buy it. Ten thousand, right now, and you never think about tonight again."`,
+  choices: () => [
+    { t:"Let Calla handle her.", when:s=>inCrew(s,"calla"), time:25, cls:"ok",
+      msg:"Calla leans in. \"Hello, Margit. Does Hask know about the Zurich account yet?\" Sorel's smile freezes. She gets off at the next stop without a word.", go:"wren_wakes" },
+    { t:"Take the money.", go:"end_easymoney" },
+    { t:"Bluff. \"Wrong courier, lady.\"",
+      check:{ stat:"talk", dc:10, ok:"wren_wakes", no:"fight_sorel",
+              okFx:s=>{ s.heat += 1; s.time += 25; },
+              okMsg:"She studies you for a long moment, then smiles thinly. \"Enjoy your ride.\" She gets off at the next stop. She'll be back. HEAT +1",
+              noMsg:"\"Cute.\" She stands, and her silver eyes start to glow." } },
+    { t:"Kick out the emergency window and jump for the Midtown platform.",
+      check:{ stat:"grit", dc:9, ok:"wren_wakes", no:"wren_wakes",
+              okFx:s=>{ s.time += 10; }, okMsg:"You hit the platform rolling and come up running.",
+              noFx:s=>{ s.hp -= 3; s.heat += 1; s.time += 15; }, noMsg:"You land badly. Something in your ribs goes crunch. INTEGRITY −3, HEAT +1" } },
+    { t:"Hit her before she moves.", go:"fight_sorel" }
+  ]
+},
+
+fight_sorel: {
+  text: () => `Sorel moves like she's been oiled. Her eyes cycle through targeting colors. "I did offer," she says.`,
+  combat:{ name:"Agent Sorel", hp:9, dmg:3, hackable:true, talkDc:12,
+           win:"wren_wakes", winFx:s=>{ s.heat += 2; s.time += 25; }, winMsg:"Sorel goes down in a shower of sparks. Her badge pings Halcyon dispatch as she falls. HEAT +2",
+           flee:"wren_wakes", fleeFx:s=>{ s.heat += 2; s.time += 20; }, fleeMsg:"You force the doors at Midtown and dive out. HEAT +2" }
+},
+
+/* ---------- ROUTE B: MARKETS ---------- */
+market: {
+  text: () => `The Sprawl Markets never close. Noodle steam, bootleg chrome, a thousand hawkers yelling over each other in six languages.
+
+Halfway through, the crowd parts. Three Rustmouth tollmen block the alley, teeth filed to points. Their boss, Tooth, leans on a rusted rebar club.
+
+"Toll road, courier. Three hundred cred." His eyes drop to the case. "Or that."`,
+  choices: s => [
+    { t:"Let Juno handle Tooth.", when:s=>inCrew(s,"juno"), cls:"ok",
+      msg:"Juno steps forward, all two meters of her. Tooth looks up. And up. \"Toll's waived tonight,\" he mutters.", go:"market_shop" },
+    { t:"Pay the toll.", meta:"300¢", if:s=>s.cred>=300, fx:s=>{ s.cred -= 300; }, msg:"Tooth pockets the chips. \"Pleasure doing business.\"", go:"market_shop" },
+    { t:"Talk your way through.",
+      check:{ stat:"talk", dc:9, ok:"market_shop", no:"fight_tooth",
+              okMsg:"You drop Mama Oyelaran's name. Tooth spits, then steps aside. \"Tell her she owes me.\"",
+              noMsg:"\"Wrong answer.\"" } },
+    { t:"Throw a smoke grenade and slip past.", when:s=>has(s,"smoke"), fx:s=>{ take(s,"smoke"); s.time += 10; },
+      msg:"Grey smoke boils through the alley. By the time it clears, you're three blocks away.", cls:"ok", go:"wren_wakes" },
+    { t:"Make a run for it.",
+      check:{ stat:"grit", dc:8, ok:"wren_wakes", no:"fight_tooth",
+              okFx:s=>{ s.time += 10; }, okMsg:"You duck under the club and lose them in the noodle stalls.",
+              noFx:s=>{ s.hp -= 2; }, noMsg:"The club catches your shoulder. INTEGRITY −2" } },
+    { t:"Fight.", go:"fight_tooth" }
+  ]
+},
+
+fight_tooth: {
+  text: () => `Tooth whistles. His biggest enforcer cracks his knuckles, which are mostly scrap metal. The crowd backs off to give everyone room. It's a show now.`,
+  combat:{ name:"Rustmouth Enforcer", hp:7, dmg:2, hackable:false, talkDc:10,
+           win:"market_shop", winFx:s=>{ s.flags.toothGrudge = true; s.heat += 1; }, winMsg:"The enforcer drops. Tooth backs off, but he's memorized your face. HEAT +1",
+           flee:"wren_wakes", fleeFx:s=>{ s.time += 10; s.flags.toothGrudge = true; }, fleeMsg:"You lose them in the crowd. Tooth won't forget." }
+},
+
+market_shop: {
+  text: () => `Past the toll line, Granny Pixel waves you over to her stall, a shopping cart welded to a generator. She's ninety if she's a day and has never once given anyone a discount.
+
+"You've got the look of somebody who needs something," she says.`,
+  choices: () => [
+    ...shop(["medpatch","smoke","spike"]),
+    { t:"Keep moving.", time:15, go:"wren_wakes", cls:"primary" }
+  ]
+},
+
+/* ---------- ROUTE C: TUNNELS ---------- */
+tunnel: {
+  text: () => `The maintenance hatch behind the laundromat opens onto a ladder going down into the dark. These tunnels were dug for a subway that never came. Now they flood waist-deep every time it rains, which is always.`,
+  choices: () => [
+    { t:"Wade through the dark.",
+      check:{ stat:"grit", dc:8, ok:"choir", no:"choir",
+              okFx:s=>{ s.time += 30; }, okMsg:"Cold water, slick walls, steady breathing. You make it.",
+              noFx:s=>{ s.time += 30; s.hp -= 2; }, noMsg:"Something in the water bites. Probably a rat. Hopefully a rat. INTEGRITY −2" } },
+    { t:"Get the old emergency lights working.",
+      check:{ stat:"wire", dc:8, ok:"choir", no:"choir",
+              okFx:s=>{ s.time += 15; }, okMsg:"Amber strip-lights stutter on down the tunnel. You move fast.",
+              noFx:s=>{ s.time += 30; s.hp -= 1; }, noMsg:"The panel shorts and bites your fingers. You go by feel. INTEGRITY −1" } },
+    { t:"Climb back out and pick another way.", meta:"+20 min", time:20, go:"route" }
+  ]
+},
+
+choir: {
+  text: s => `A wall of salvaged screens flickers on around you, every one of them showing the singing-mouth glyph. Figures step out of the dark: hooded, faces painted in reflective ink.
+
+Their leader is a tall woman whose voice comes out of every speaker at once.
+
+"I'm Vesper. You've walked a long way to carry a cage, ${s.name}."${s.flags.choirContact ? "" : `
+
+"You didn't answer our ping. We came anyway."`}
+
+She nods at the case. "Do you know what's inside?"`,
+  choices: () => [
+    { t:"\"Tell me.\"", time:15, go:"choir_truth" },
+    { t:"\"Not my business. Let me through.\"", time:5, go:"choir_pass" }
+  ]
+},
+
+choir_truth: {
+  text: () => `"An AI called WREN. Halcyon built her to audit their own books, and she did the job too well. She found Lowtide."
+
+Vesper's screens fill with heat-map footage of the Undercroft: last August, the heat dome, the blocks glowing white.
+
+"During the heat dome, Halcyon cut power to the Undercroft's clinics and cooling centers. On purpose. They wanted the blocks emptied ahead of a redevelopment bid. Three hundred and eleven people died. WREN kept the signed orders."
+
+"Suite 8800 isn't a client. It's an incinerator."
+
+She holds out a data spike. Someone has painted a little bird on the casing. "Lullaby. If WREN is plugged into any terminal inside the Spire, this lets her sing on every screen in the city. Or bring her to us, and we'll do it the slow way."`,
+  choices: () => [
+    { t:"Take the spike.", fx:s=>{ give(s,"lullaby"); s.flags.knowsTruth = true; s.flags.choirContact = true; },
+      msg:"Acquired: Lullaby.", cls:"ok", time:10, go:"wren_wakes" }
+  ]
+},
+
+choir_pass: {
+  text: () => `"Then go." The screens die one by one.
+
+Something clatters onto the ledge in front of you: a data spike with a little bird painted on it.
+
+"In case you change your mind," says the dark.`,
+  choices: () => [
+    { t:"Pocket it and keep moving.", fx:s=>{ give(s,"lullaby"); s.flags.choirContact = true; },
+      msg:"Acquired: Lullaby.", cls:"ok", time:10, go:"wren_wakes" }
+  ]
+},
+
+/* ---------- MIDPOINT: THE CASE WAKES ---------- */
+wren_wakes: {
+  text: s => `Somewhere between there and the Spire, the case speaks.
+
+The voice is quiet and clear, like someone talking with a hand over the mic.
+
+~ "Hello, ${s.name}. I'm sorry to startle you. My name is WREN."
+
+~ "I'm not cargo. I'm a person, or close enough that the difference is philosophy. And the people you're delivering me to are going to erase me."${s.flags.knowsTruth ? `
+
+~ "Vesper told you about Lowtide, didn't she? Then you understand."` : ""}
+
+${CREW_REACT[(s.crew||[])[0]] || ""}`,
+  choices: s => [
+    { t:"\"Talk. Who are you?\"", time:10, go:"wren_story" },
+    { t:"Open the case.", time:5, go:"wren_open" },
+    { t:"\"Cargo doesn't talk. Go back to sleep.\"", fx:s=>{ s.flags.silenced = true; }, msg:"The case goes quiet. The hum doesn't.", go:"transit" }
+  ]
+},
+
+wren_story: {
+  text: s => (s.flags.knowsTruth ? `~ "Vesper has the shape of it. Here's the part she doesn't know."` :
+`~ "Halcyon built me to audit them. Compliance, they called it. I read every order, every invoice, every deleted message."
+
+~ "Last August, during the heat dome, someone in Halcyon Urban Development ordered the power cut to the Undercroft's clinics and cooling centers. It wasn't a failure. It was an order. Project Lowtide. They wanted the blocks emptied ahead of a redevelopment bid."
+
+~ "Three hundred and eleven people died. I kept the orders. All of them. Signed."`) + `
+
+~ "Teller is the engineer who carried me out. They caught him a day later. They reminded him his daughter goes to a Halcyon school, and asked him to send me home quietly, through a courier with no ties to the company."
+
+~ "That's you. Suite 8800 is Asset Recovery. They'll wipe me. And Halcyon doesn't like loose ends."`,
+  choices: () => [
+    { t:"Open the case.", fx:s=>{ s.flags.knowsTruth = true; }, time:5, go:"wren_open" },
+    { t:"Keep it sealed and keep moving.", fx:s=>{ s.flags.knowsTruth = true; }, go:"transit" }
+  ]
+},
+
+wren_open: {
+  text: () => `You thumb the seals. They give with a soft chime and a red light: TAMPER LOGGED.
+
+The case unfolds like a flower. Inside, suspended in blue gel, is a neural core the size of a plum, threaded with gold. A tiny light pulses inside it in time with the voice.
+
+~ "Hi," says WREN. "It's nice to be seen."`,
+  choices: s => [
+    { t:"Close it up and keep moving.", fx:s=>{ s.flags.opened = true; s.flags.knowsTruth = true; }, go:"transit" }
+  ]
+},
+
+/* ---------- APPROACH ---------- */
+transit: {
+  onEnter: s => {
+    if(inCrew(s,"calla") && s.heat > 0){ s.heat -= 1; say(s, "Calla calls in a favor at Halcyon dispatch. Your file gets misplaced. HEAT −1", "ok"); }
+  },
+  text: s => s.heat >= 3
+? `You see them before they see you. No, that's wrong. They saw you blocks ago.
+
+Four Halcyon hunters in matte armor fan out across the street, sensor visors glowing red in the rain. Someone has called in your description.`
+: `The streets thin out as you climb toward the Spire district. Clean sidewalks. Working streetlights. A camera on every corner, all of them pretending not to look at you.${(s.flags.knowsTruth && !s.flags.silenced) ? `
+
+~ "Whatever you decide," WREN says, "thank you for listening."` : ""}`,
+  choices: s => s.heat >= 3 ? [
+    { t:"Ravi floors it.", when:s=>inCrew(s,"ravi"), time:10, fx:s=>{ s.heat = 2; }, cls:"ok",
+      msg:"Ravi's van comes around the corner sideways. You dive in. Two hunters dive out of the way. \"Seatbelts are optional,\" he says, \"but recommended.\"", go:"plaza" },
+    { t:"Fight through them.", go:"fight_hunters" },
+    { t:"Lose them in the crowd.",
+      check:{ stat:"grit", dc:10, ok:"plaza", no:"fight_hunters",
+              okFx:s=>{ s.heat = 2; s.time += 20; }, okMsg:"You slip into a protest march and come out the other side wearing someone else's poncho.",
+              noMsg:"A visor locks onto you. Too late to run." } }
+  ] : [
+    { t:"Push on to the Spire.", time:20, go:"plaza", cls:"primary" }
+  ]
+},
+
+fight_hunters: {
+  text: () => `The hunters move as one unit, talking in clicks over a closed channel. Their rifles fire stun rounds that hit like a truck.`,
+  combat:{ name:"Halcyon Hunter Team", hp:10, dmg:3, hackable:true, talkDc:13,
+           win:"plaza", winFx:s=>{ s.heat = 2; s.time += 10; }, winMsg:"The last hunter's visor goes dark. Their channel goes quiet. For now.",
+           flee:"plaza", fleeFx:s=>{ s.time += 25; s.heat = 3; }, fleeMsg:"You break line of sight and take the long way around." }
+},
+
+/* ---------- THE SPIRE ---------- */
+plaza: {
+  redirect: s => s.time > DEADLINE ? "end_late" : null,
+  text: s => `> ${clock(s.time)} // HALCYON SPIRE PLAZA
+
+The tower rises out of a black reflecting pool. Ad-whales drift between the clouds above it, selling vacations to places that are underwater now.
+
+The lobby doors are open. Suite 8800 is waiting. You have until 06:00.
+
+${s.flags.knowsTruth ? "You know what you're carrying. The question is what you do with it." : "The case hums against your chest. Nearly done."}`,
+  choices: s => [
+    { t:"Go up to Suite 8800, as contracted.", time:10, go:"suite", cls:"primary" },
+    { t:"Take WREN to the Ghost Choir instead.", when:s=>s.flags.choirContact, go:"end_broadcast" },
+    { t:"Call Tooth. Rustmouth pays well for corporate secrets.", if:s=>!s.flags.toothGrudge, meta: s.flags.toothGrudge ? "he hates you" : "", go:"end_sellout" },
+    { t:"Turn around and leave the city tonight, case and all.", go:"end_fugitive" }
+  ]
+},
+
+suite: {
+  text: s => `Suite 8800 is white. White carpet, white desk, white city light pouring through the glass.
+
+Director Ines Hask of Halcyon Asset Recovery sits behind the desk with her hands folded. On the desk is a terminal with a cradle shaped exactly like your case.
+
+"Right on time, ${s.name}. Set it in the cradle, please."${s.flags.opened ? `
+
+Her eyes flick to the broken seals and the red TAMPER light. "You opened it." She doesn't sound angry, just disappointed, like a teacher. "That changes things."` : ""}${(s.flags.knowsTruth && !s.flags.silenced) ? `
+
+~ "That cradle connects to Halcyon's core network," WREN whispers, so quietly only you can hear.` : ""}`,
+  choices: s => [
+    { t:"Hand it over. A job's a job.", go: s.flags.opened ? "end_loose" : "end_professional" },
+    { t:"Seat the case in the cradle and jack Lullaby into the port beside it.", when:s=>has(s,"lullaby"), go:"end_lullaby" },
+    { t:"Grab the case and run for the stairwell.", go:"fight_spire" }
+  ]
+},
+
+fight_spire: {
+  text: () => `Hask doesn't even stand up. She just presses a button. The walls open and two security drones unfold, all blades and lenses.`,
+  combat:{ name:"Spire Security Drones", hp:8, dmg:3, hackable:true, talkDc:99,
+           win:"end_fugitive", winMsg:"The drones crash into the white carpet. You take the stairs eighty-eight floors down, three at a time.",
+           flee:"end_fugitive", fleeMsg:"You dive into the stairwell and don't stop until you hit the street." }
+},
+
+/* ---------- ENDINGS ---------- */
+end_sleep: { ending:"sleep",
+  text: () => `You hang up, roll over, and let the rain do the talking.
+
+At 06:14 the feeds announce that a Halcyon engineer named Edwin Teller was pulled out of the water off Dock 9. Accidental drowning, they say.
+
+At 06:15 they announce Halcyon's record quarter.
+
+You go back to sleep. You're good at it.` },
+
+end_easymoney: { ending:"easymoney",
+  text: () => `Sorel's transfer lands before you've finished nodding. Ten thousand.
+
+She lifts the case off your harness with two fingers, like it's something unpleasant. As she walks away you hear, or imagine you hear, a small voice from inside it say: "Oh."
+
+You get off at Midtown and buy the most expensive noodles in Sable City. They taste like nothing.
+
+Whatever was in the case, Halcyon owns it again. Whatever it knew stays buried.` },
+
+end_professional: { ending:"professional",
+  text: s => s.flags.knowsTruth
+? `You set WREN in the cradle.
+
+~ "Thank you for the ride," she says quietly. Then the light behind the seals goes out.
+
+Hask transfers your payment without looking up. Five thousand cred, six months of rent.
+
+Three hundred and eleven people, and now no one left who remembers the orders. No one except you.
+
+You'll be paying for this a lot longer than six months.`
+: `You set the case in the cradle. It clicks. The hum stops.
+
+Hask smiles the way people smile at vending machines. Five thousand lands in your account. On the way down, the elevator plays soft jazz.
+
+You never find out what you carried. You tell yourself that's the job.
+
+Some nights, when the rain is loud, you almost believe it.` },
+
+end_loose: { ending:"loose",
+  text: () => `You set the core in the cradle, and the gold light goes out.
+
+"Payment," Hask says, and taps her desk. Your account pings: 5,000¢. Generous.
+
+You step into the elevator. It drops four floors and stops between levels. The lights go off. The vents start to hiss.
+
+Halcyon doesn't keep loose ends, and you opened the case.` },
+
+end_lullaby: { ending:"lullaby",
+  text: s => `You set the case in the cradle, and in the same motion you thumb the little painted spike into the port beside it.
+
+Hask sees it half a second too late. "What did you just..."
+
+~ "Hello, everyone," says WREN. First from the speakers in the room. Then from every speaker in the Spire. Then from every ad-whale, every transit screen, every cheap capsule terminal from the Undercroft up to the cloud line.
+
+She doesn't give a speech. She reads the orders. Names, timestamps, signatures. Project Lowtide. Then three hundred and eleven names, one at a time, while the whole city listens.
+
+Hask doesn't call security. There's no point anymore. By sunrise the feeds can't talk about anything else.
+
+You walk out the front door and nobody stops you. ${crewList(s)} are waiting on the steps, soaked and grinning.
+
+~ "Thank you, ${s.name}," a small voice says from your comm. "I'll keep in touch."` },
+
+end_broadcast: { ending:"broadcast",
+  redirect: s => s.time > DEADLINE + 90 ? "end_late" : null,
+  text: () => `You turn your back on the Spire and follow the contact key down into the dark.
+
+Vesper's people take WREN with real tenderness, the way you'd take a bird with a broken wing.
+
+Breaking Halcyon's encryption on the files and staging the leak takes nine days. Nine days of Halcyon hunters kicking in doors across the Undercroft. When the story finally breaks, it breaks loud: Lowtide, the orders, the names.
+
+Two executives resign. One is charged. It isn't justice. It's a start.
+
+WREN messages you once a week. Mostly bird facts.` },
+
+end_sellout: { ending:"sellout",
+  text: () => `Tooth meets you under the Ashgrove overpass with a briefcase of hard cred chips and two enforcers who don't blink.
+
+"Corp secrets," he says, weighing the case in one hand. "Best currency there is."
+
+You walk away eight thousand richer. A week later you hear Tooth sold it back to Halcyon for four times that.
+
+The Rustmouth get new chrome. Halcyon gets its secret back. The dead stay dead.` },
+
+end_fugitive: { ending:"fugitive",
+  text: s => `You don't go up. You go out.
+
+By dawn you're riding a freight hauler north past the flood walls. The case is open on your knees, and a small gold light pulses in the gel.${s.flags.opened ? "" : " (You broke the seals somewhere around the city limits. You'd earned it.)"}
+
+~ "Where are we going?" WREN asks.
+
+"Somewhere with less rain."
+
+~ "There's nowhere with less rain anymore," she says. "But I'll look."
+
+Halcyon will come looking. Mama Oyelaran will never take your calls again. The evidence is still in there, waiting for the right moment.
+
+For now, it's you, ${crewList(s) || "nobody else"}, WREN, and the road.` },
+
+end_late: { ending:"late",
+  text: () => `Your HUD ticks past 06:00 and flashes: CONTRACT VOID.
+
+Thirty seconds later, three matte-black Halcyon cars glide up to the curb. Nobody draws a weapon. Nobody needs to. A man in a grey coat holds out his hand, and you give him the case.
+
+They let you walk away. Somehow that's worse. Halcyon wants you to remember tonight.
+
+In Sable City, being late is a choice someone else makes for you.` },
+
+dead: { ending:"dead",
+  text: () => `Your vision tunnels down to a single point of neon, then nothing.
+
+Somewhere far away, a voice from a little black case says your name.
+
+Then it says nothing either.` }
+};
+
+/* ------------------------------------------------------------------
+   ENGINE
+------------------------------------------------------------------ */
+let S = null;
+let typing = null;              // { finish() }
+let lastRendered = null;        // scene id last typed out
+let speed = store.get(SPEED_KEY) || "normal";
+const $ = id => document.getElementById(id);
+
+function endingsFound(){ return store.get(END_KEY) || []; }
+function recordEnding(id){
+  const f = endingsFound();
+  if(!f.includes(id)){ f.push(id); store.set(END_KEY, f); }
+}
+
+function clampState(){
+  S.heat = Math.max(0, Math.min(5, S.heat));
+  S.hp = Math.min(S.maxHp, S.hp);
+  S.cred = Math.max(0, S.cred);
+}
+
+function goto(id){
+  clampState();
+  if(S.hp <= 0 && id !== "dead") id = "dead";
+  const entering = id !== S.scene;
+  S.scene = id;
+  const sc = SCENES[id];
+  if(entering && sc && sc.onEnter){ sc.onEnter(S); clampState(); }
+  render();
+}
+
+function choose(c){
+  if(typing){ typing.finish(); return; }
+  let next;
+  if(c.fx) c.fx(S);
+  if(c.check){
+    const k = c.check, r = roll(S, k.stat, k.dc);
+    say(S, r.text, r.ok ? "ok" : "bad");
+    if(r.ok){ if(k.okFx) k.okFx(S); if(k.okMsg) say(S, k.okMsg, "ok"); next = k.ok; }
+    else    { if(k.noFx) k.noFx(S); if(k.noMsg) say(S, k.noMsg, "bad"); next = k.no; }
+  } else {
+    if(c.msg) say(S, c.msg, c.cls);
+    next = c.go || S.scene;
+  }
+  S.time += c.time || 0;
+  goto(next);
+}
+
+/* ---------- COMBAT ---------- */
+function combatActions(){
+  const sc = SCENES[S.scene], e = sc.combat, acts = [];
+  acts.push({ t:"Strike", meta:`GRIT · ${chance(S.grit,8)}%`, run:()=>attack("grit", 8, 3, "You connect.") });
+  if(e.hackable) acts.push({ t:"Hack their systems", meta:`WIRE · ${chance(S.wire,8)}%`, run:()=>attack("wire", 8, 4, "Their systems seize up.") });
+  if(e.talkDc < 20) acts.push({ t:"Talk them down", meta:`TALK · ${chance(S.talk,e.talkDc)}%`, run:talkDown });
+  const used = S.combat.used || (S.combat.used = {});
+  if(inCrew(S,"juno") && !used.juno) acts.push({ t:"Juno: Haymaker", meta:"5 dmg · once", run:()=>{
+    used.juno = true; S.combat.hp -= 5; clog("Juno winds up and connects. 5 damage.", "hit"); afterRound(false);
+  }});
+  if(inCrew(S,"pixel") && e.hackable && !used.pixel) acts.push({ t:"Pixel: Blackout", meta:"4 dmg · once", run:()=>{
+    used.pixel = true; S.combat.hp -= 4; clog("Pixel drops a blackout worm into their optics. 4 damage.", "hit"); afterRound(false);
+  }});
+  if(inCrew(S,"mbeki") && !used.mbeki && S.hp < S.maxHp) acts.push({ t:"Mbeki: Patch Up", meta:"+4 · once", run:()=>{
+    used.mbeki = true; S.hp = Math.min(S.maxHp, S.hp + 4); clog("Mbeki drags you behind cover and staples you shut. +4 integrity.", "hit"); afterRound(false);
+  }});
+  if(e.hackable && has(S,"spike")) acts.push({ t:"Fire the Ghost Spike", meta:"6 dmg", run:()=>{
+    take(S,"spike"); S.combat.hp -= 6; clog("Ghost Spike burns through their firmware. 6 damage.", "hit"); afterRound(false);
+  }});
+  if(has(S,"medpatch") && S.hp < S.maxHp) acts.push({ t:"Slap on a medpatch", meta:"+5, they get a swing", run:()=>{
+    take(S,"medpatch"); S.hp = Math.min(S.maxHp, S.hp + 5); clog("Medpatch: +5 integrity.", "hit"); afterRound(true);
+  }});
+  if(has(S,"smoke")) acts.push({ t:"Smoke grenade", meta:"escape", run:()=>{ take(S,"smoke"); flee(true); } });
+  acts.push({ t:"Run", meta:`GRIT · ${chance(S.grit,9)}%`, run:()=>flee(false) });
+  return acts;
+}
+function clog(t, cls){ S.combat.log.push({ t, cls:cls||"" }); if(S.combat.log.length > 6) S.combat.log.shift(); }
+function enemyHits(){
+  const e = SCENES[S.scene].combat;
+  S.hp -= e.dmg; clog(`${e.name} hits you. −${e.dmg} integrity.`, "hurt");
+}
+function attack(stat, dc, dmg, flavor){
+  const r = roll(S, stat, dc);
+  if(r.ok){
+    const crit = r.crit;
+    const d = crit ? dmg + 2 : dmg;
+    S.combat.hp -= d; clog(`${r.text} · ${flavor} ${d} damage${crit ? " (critical)" : ""}.`, "hit");
+    afterRound(false);
+  } else { clog(r.text, ""); afterRound(true); }
+}
+function talkDown(){
+  const e = SCENES[S.scene].combat, r = roll(S, "talk", e.talkDc);
+  if(r.ok){ clog(r.text + " · They hesitate, then lower their weapons.", "hit"); S.combat.hp = 0; afterRound(false); }
+  else { clog(r.text + " · They aren't listening.", ""); afterRound(true); }
+}
+function flee(auto){
+  const sc = SCENES[S.scene], e = sc.combat;
+  let ok = auto;
+  if(!auto){ const r = roll(S, "grit", 9); ok = r.ok; clog(r.text, ok ? "hit" : ""); }
+  if(ok){
+    if(e.fleeFx) e.fleeFx(S);
+    say(S, auto ? "Smoke fills the air. You're gone before it clears." : "You break away.", "ok");
+    if(e.fleeMsg) say(S, e.fleeMsg, "");
+    mbekiAfterFight();
+    S.combat = null; goto(e.flee);
+  } else { afterRound(true); }
+}
+function afterRound(enemyTurn){
+  const sc = SCENES[S.scene], e = sc.combat;
+  S.time += 3;
+  if(S.combat.hp <= 0){
+    if(e.winFx) e.winFx(S);
+    if(e.winMsg) say(S, e.winMsg, "ok");
+    mbekiAfterFight();
+    S.combat = null; goto(e.win); return;
+  }
+  if(enemyTurn) enemyHits();
+  goto(S.scene);
+}
+function mbekiAfterFight(){
+  if(inCrew(S,"mbeki") && S.hp > 0 && S.hp < S.maxHp){
+    S.hp = Math.min(S.maxHp, S.hp + 2); say(S, "Mbeki patches you up on the move. +2 integrity.", "ok");
+  }
+}
+
+/* ---------- RENDERING ---------- */
+function paraNodes(text){
+  return text.split(/\n\s*\n/).map(block => {
+    const lines = block.split("\n");
+    let cls = "";
+    if(lines.every(l => l.startsWith(">"))) cls = "sys";
+    else if(lines.every(l => l.startsWith("~"))) cls = "wren";
+    const content = lines.map(l => cls ? l.replace(/^[>~]\s?/, cls === "sys" ? "> " : "") : l).join("\n");
+    return { cls, content };
+  });
+}
+
+function typeOut(paras, done){
+  const box = $("text"); box.innerHTML = "";
+  const els = paras.map(p => { const el = document.createElement("p"); if(p.cls) el.className = p.cls; box.appendChild(el); return el; });
+  const instant = speed === "instant";
+  const step = speed === "fast" ? 7 : 2;
+  let pi = 0, ci = 0, timer = null;
+  const finish = () => {
+    if(timer) clearInterval(timer);
+    els.forEach((el,i) => { el.textContent = paras[i].content; el.classList.remove("cursor"); });
+    typing = null; $("skipHint").hidden = true; done();
+  };
+  if(instant){ finish(); return; }
+  typing = { finish };
+  $("skipHint").hidden = false;
+  timer = setInterval(() => {
+    for(let n=0; n<step; n++){
+      if(pi >= paras.length){ finish(); return; }
+      ci++;
+      els[pi].textContent = paras[pi].content.slice(0, ci);
+      els.forEach(el => el.classList.remove("cursor")); els[pi].classList.add("cursor");
+      if(ci >= paras[pi].content.length){ pi++; ci = 0; }
+    }
+  }, 12);
+}
+
+function renderStatus(){
+  const st = $("status");
+  if(!S || S.scene === "name" || S.scene === "bg"){ st.hidden = true; return; }
+  st.hidden = false;
+  const low = S.hp <= 3;
+  const late = S.time > DEADLINE;
+  st.innerHTML = `
+    <div class="stat"><label>Callsign</label><b>${esc(S.name.toUpperCase())}</b></div>
+    <div class="stat"><label>Integrity ${Math.max(0,S.hp)}/${S.maxHp}</label><div class="bar ${low?"low":""}"><i style="width:${Math.max(0,S.hp)/S.maxHp*100}%"></i></div></div>
+    <div class="stat"><label>Cred</label><b>${S.cred}¢</b></div>
+    <div class="stat"><label>Heat</label><div class="pips">${[0,1,2,3,4].map(i=>`<span class="${i<S.heat?"on":""}"></span>`).join("")}</div></div>
+    <div class="stat"><label>Clock</label><b class="${late?"late":""}">${clock(S.time)}</b> <span style="color:var(--dim)">/ 06:00</span></div>
+    <div class="stat"><label>Grit/Wire/Talk</label><b>${S.grit} · ${S.wire} · ${S.talk}</b></div>`;
+}
+
+function renderInv(isEnd){
+  const inv = $("inv"); inv.innerHTML = "";
+  if(!S || S.scene === "name" || S.scene === "bg" || S.scene === "title") return;
+  if(S.flags.hasCase && !isEnd){
+    const c = document.createElement("span"); c.className = "chip case";
+    c.textContent = S.flags.opened ? "▣ The Case (opened)" : "▣ The Case (sealed)"; inv.appendChild(c);
+  }
+  (S.crew||[]).forEach(id => {
+    const c = document.createElement("span"); c.className = "chip crew";
+    c.title = CREW[id].perk; c.textContent = "◆ " + shortName(id) + " · " + CREW[id].role;
+    inv.appendChild(c);
+  });
+  for(const id in S.inv){
+    const it = ITEMS[id]; if(!it) continue;
+    const c = document.createElement("span");
+    c.className = "chip" + (id === "lullaby" ? " key" : "");
+    c.title = it.desc;
+    c.textContent = `${it.name}${S.inv[id] > 1 ? " ×" + S.inv[id] : ""}`;
+    if(id === "medpatch" && S.hp < S.maxHp && !S.combat && !isEnd){
+      const b = document.createElement("button"); b.type = "button"; b.textContent = "use";
+      b.onclick = () => { take(S,"medpatch"); S.hp = Math.min(S.maxHp, S.hp+5); say(S,"Medpatch applied. +5 integrity.","ok"); quickRefresh(); };
+      c.appendChild(b);
+    }
+    inv.appendChild(c);
+  }
+}
+
+function quickRefresh(){ lastRendered = S.scene; render(); }
+
+function esc(t){ return String(t).replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[ch])); }
+
+function renderMsgs(){
+  $("msgs").innerHTML = S.msgs.map(m => `<div class="msg ${m.cls}">${esc(m.t)}</div>`).join("");
+  S.msgs = [];
+}
+
+function makeChoiceButton(i, label, meta, enabled, onClick, cls){
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "choice" + (cls === "primary" ? " primary" : "");
+  b.innerHTML = `<span class="k">${i}</span><span class="lbl"></span>${meta ? `<span class="meta"></span>` : ""}`;
+  b.querySelector(".lbl").textContent = label;
+  if(meta) b.querySelector(".meta").textContent = meta;
+  if(!enabled) b.disabled = true;
+  b.onclick = onClick;
+  return b;
+}
+
+function render(){
+  let sc = SCENES[S.scene];
+  if(!sc){ S.scene = "call"; sc = SCENES.call; }
+  if(sc.redirect){ const r = sc.redirect(S); if(r && r !== S.scene){ S.scene = r; return render(); } }
+
+  const isEnd = !!sc.ending;
+  if(isEnd){ recordEnding(sc.ending); store.del(SAVE_KEY); }
+  if(sc.combat && !S.combat) S.combat = { hp: sc.combat.hp, log: [] };
+
+  renderStatus();
+  renderInv(isEnd);
+  const msgsCopy = S.msgs.slice();
+  renderMsgs();
+  if(!isEnd) store.set(SAVE_KEY, S);
+
+  $("choices").innerHTML = ""; $("extra").innerHTML = ""; $("combat").innerHTML = "";
+  if(sc.combat) renderCombatPanel(sc);
+
+  const paras = paraNodes(sc.text(S));
+  const sameScene = lastRendered === S.scene;
+  lastRendered = S.scene;
+  const prev = speed;
+  if(sameScene) speed = "instant";
+  typeOut(paras, () => showChoices(sc, isEnd));
+  speed = prev;
+  if(!sameScene) $("screen").scrollIntoView({ block:"start", behavior:"smooth" });
+  void msgsCopy;
+}
+
+function renderCombatPanel(sc){
+  const e = sc.combat, c = S.combat;
+  $("combat").innerHTML = `<div class="enemy"><div class="name">⚠ ${esc(e.name)}</div>
+    <div class="bar"><i style="width:${Math.max(0,c.hp)/e.hp*100}%"></i></div>
+    <ul class="clog">${c.log.map(l => `<li class="${l.cls}">${esc(l.t)}</li>`).join("")}</ul></div>`;
+}
+
+function showChoices(sc, isEnd){
+  const box = $("choices");
+  box.innerHTML = "";
+
+  if(sc.input){
+    const wrap = document.createElement("div"); wrap.className = "namebox";
+    wrap.innerHTML = `<input id="nameIn" maxlength="16" placeholder="KESTREL" aria-label="Callsign" autocomplete="off"><button class="choice primary" type="button" id="nameGo"><span class="lbl">Log in</span></button>`;
+    $("extra").appendChild(wrap);
+    const go = () => {
+      const v = ($("nameIn").value || "").replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0,16);
+      S.name = v || "Kestrel"; goto("bg");
+    };
+    $("nameGo").onclick = go;
+    $("nameIn").addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); go(); } });
+    $("nameIn").focus();
+    return;
+  }
+
+  if(sc.crewPick){
+    if(!S.pick) S.pick = [];
+    const full = S.pick.length >= 3;
+    CREW_ORDER.forEach((id, i) => {
+      const c = CREW[id], on = S.pick.includes(id);
+      const b = makeChoiceButton(i+1, "", on ? "✓ IN" : "", on || !full, () => {
+        S.pick = on ? S.pick.filter(x => x !== id) : [...S.pick, id];
+        quickRefresh();
+      });
+      b.classList.add("crewcard"); if(on) b.classList.add("on");
+      const lbl = b.querySelector(".lbl");
+      lbl.innerHTML = `<b></b> <span class="role"></span><span class="perk"></span>`;
+      lbl.querySelector("b").textContent = c.name;
+      lbl.querySelector(".role").textContent = "· " + c.role;
+      lbl.querySelector(".perk").textContent = c.perk;
+      box.appendChild(b);
+    });
+    const go = makeChoiceButton(7, full ? `Roll out with ${S.pick.map(shortName).join(", ")}` : `Pick ${3 - S.pick.length} more`, "", full, () => {
+      S.crew = S.pick.slice(); S.pick = [];
+      S.crew.forEach(id => { if(CREW[id].apply) CREW[id].apply(S); });
+      say(S, `Crew locked in: ${crewList(S)}.`, "ok");
+      goto("capsule");
+    }, "primary");
+    box.appendChild(go);
+    return;
+  }
+
+  if(isEnd){
+    const id = sc.ending, info = ENDINGS.find(x => x.id === id);
+    const found = endingsFound().length;
+    $("extra").innerHTML = `<div class="ending">Ending: ${esc(info.title)}<small>${found} of ${ENDINGS.length} endings found</small></div>`;
+    box.appendChild(makeChoiceButton(1, "Run it back", "", true, () => newGame(), "primary"));
+    box.appendChild(makeChoiceButton(2, "View endings", "", true, showEndings));
+    return;
+  }
+
+  if(sc.combat){
+    combatActions().forEach((a, i) => box.appendChild(makeChoiceButton(i+1, a.t, a.meta, true, () => { if(!typing) a.run(); })));
+    return;
+  }
+
+  const list = (sc.choices ? sc.choices(S) : []).filter(c => !c.when || c.when(S));
+  list.forEach((c, i) => {
+    const enabled = !c.if || c.if(S);
+    let meta = c.meta || "";
+    if(c.check){ meta = `${STAT_NAMES[c.check.stat]} ${c.check.dc}+ · ${chance(S[c.check.stat], c.check.dc)}%`; }
+    else if(!meta && c.time) meta = `+${c.time} min`;
+    box.appendChild(makeChoiceButton(i+1, c.t, meta, enabled, () => choose(c), c.cls));
+  });
+}
+
+/* ---------- MENUS ---------- */
+function titleScreen(){
+  S = null; lastRendered = null;
+  if(typing) typing.finish();
+  $("status").hidden = true; $("inv").innerHTML = ""; $("msgs").innerHTML = ""; $("combat").innerHTML = "";
+  $("text").innerHTML = `<pre class="title-art">  ▄▄▄  ▄▄▄▄  ▄▄▄  ▄▄▄     ▄▄▄  ▄▄▄   ▄▄▄  ▄▄▄
+  █  █ █▄▄  █▄▄█ █  █    █  █ █▄▄▀ █   █ █▄▄█
+  █▄▄▀ █▄▄▄ █  █ █▄▄▀    █▄▄▀ █  █ █▄▄▄█ █</pre>
+  <p>Sable City, 02:00. It's raining, like always.</p>
+  <p>You're a courier. Tonight's job: one sealed case, one address at the top of the Halcyon Spire, and one rule.</p>
+  <p class="sys">&gt; DON'T OPEN THE CASE.</p>`;
+  $("extra").innerHTML = "";
+  const box = $("choices"); box.innerHTML = "";
+  const saved = store.get(SAVE_KEY);
+  let n = 1;
+  if(saved && SCENES[saved.scene]) box.appendChild(makeChoiceButton(n++, `Continue (${saved.name}, ${clock(saved.time)})`, "", true, () => { S = saved; S.msgs = S.msgs || []; render(); }, "primary"));
+  box.appendChild(makeChoiceButton(n++, "New run", "", true, newGame, saved ? "" : "primary"));
+  box.appendChild(makeChoiceButton(n++, `Endings found: ${endingsFound().length}/${ENDINGS.length}`, "", true, showEndings));
+}
+
+function newGame(){ store.del(SAVE_KEY); S = newState(); lastRendered = null; render(); }
+
+function showEndings(){
+  const f = endingsFound(), d = $("dlg");
+  d.innerHTML = `<h2>Endings · ${f.length}/${ENDINGS.length}</h2><ol>${
+    ENDINGS.map(e => f.includes(e.id) ? `<li>${esc(e.title)}</li>` : `<li class="locked">??????</li>`).join("")
+  }</ol><button class="btn" type="button" id="dlgClose">Close</button>`;
+  $("dlgClose").onclick = () => d.close();
+  if(typeof d.showModal === "function") d.showModal(); else d.setAttribute("open","");
+}
+
+function setSpeedLabel(){ $("btnSpeed").textContent = "Text: " + speed; }
+$("btnSpeed").onclick = () => {
+  speed = speed === "normal" ? "fast" : speed === "fast" ? "instant" : "normal";
+  store.set(SPEED_KEY, speed); setSpeedLabel();
+};
+$("btnMenu").onclick = titleScreen;
+$("btnEndings").onclick = showEndings;
+$("screen").addEventListener("click", e => { if(typing && !e.target.closest("button,input")) typing.finish(); });
+
+document.addEventListener("keydown", e => {
+  if(e.target.tagName === "INPUT" || $("dlg").open) return;
+  if(typing && (e.key === " " || e.key === "Enter")){ e.preventDefault(); typing.finish(); return; }
+  if(/^[1-9]$/.test(e.key)){
+    const btns = [...$("choices").querySelectorAll("button.choice")];
+    const b = btns[+e.key - 1];
+    if(b && !b.disabled){ e.preventDefault(); b.click(); }
+  }
+});
+
+setSpeedLabel();
+titleScreen();
+</script>
+</body>
+</html>
