@@ -134,6 +134,21 @@ img.px{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
 .avpick button.on{border-color:var(--amber);color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
 .crewcard{align-items:center}
 .crewcard img.px{flex:none;margin-right:2px}
+#party .members{display:flex;gap:18px;align-items:flex-end;flex-wrap:wrap}
+#party{justify-content:space-between}
+.loadout{border:1px solid var(--line);background:rgba(14,13,24,.85);padding:6px 8px 8px}
+.loadout[hidden]{display:none}
+.ltitle{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:5px}
+.slots{display:grid;grid-template-columns:repeat(3,42px);gap:5px}
+.slot{width:42px;height:42px;border:1px solid #1f1c30;background:#0b0a14;display:flex;align-items:center;justify-content:center;position:relative}
+.slot.full{border-color:var(--line);background:#141221}
+.slot.case{border-color:rgba(255,194,74,.6)}
+.slot.key{border-color:rgba(159,216,255,.6)}
+.slot.usable{cursor:pointer;border-color:var(--cyan)}
+.slot.usable:hover,.slot.usable:focus-visible{outline:none;box-shadow:0 0 0 1px var(--cyan),0 0 10px rgba(62,242,224,.35)}
+.slot .cnt{position:absolute;right:2px;bottom:0;font-size:11px;font-weight:600;color:var(--ink);text-shadow:0 0 3px #000,0 0 3px #000}
+.shopitem{align-items:center}
+.shopitem img.px{flex:none}
 .title-heroes{display:flex;gap:26px;margin:4px 0 18px}
 @media (max-width:520px){ body{font-size:15px} #screen{padding:16px 14px} .choice .meta{display:none} }
 @media (prefers-reduced-motion:reduce){ .logo:hover,.cursor::after,.bob{animation:none} }
@@ -334,6 +349,51 @@ function spriteURL(id){
 function avatarImg(id, size, cls){
   return `<img class="px ${cls||""}" src="${spriteURL(id)}" width="${size}" height="${size}" alt="">`;
 }
+
+/* ---------- ITEM ICONS (12x12 grids, same idea as the avatars) ---------- */
+const ICONS = {
+  medpatch: { pal:{ W:"#eef0f6", G:"#3ecf7a", s:"#b9bccb" }, grid:[
+    "............","..WWWWWWWW..",".WWWWWWWWWW.",".WWWWGGWWWW.",".WWWWGGWWWW.",".WWGGGGGGWW.",
+    ".WWGGGGGGWW.",".WWWWGGWWWW.",".WWWWGGWWWW.",".sWWWWWWWWs.","..ssssssss..","............"]},
+  smoke: { pal:{ B:"#6d7184", K:"#3b3e4c", Y:"#ffc24a", A:"#ffc24a", s:"#b9bccb" }, grid:[
+    "........ss..",".......s..s.","....KK..ss..","....KKY.....","...BBBB.....","..BBBBBB....",
+    "..BAAAAB....","..BBBBBB....","..BBBBBB....","..BAAAAB....","..BBBBBB....","...BBBB....."]},
+  spike: { pal:{ C:"#6b3fa0", M:"#3ef2e0", D:"#43276a" }, grid:[
+    ".....MM.....",".....MM.....","....CCCC....","....CMMC....","....CCCC....","....CDDC....",
+    "....CMMC....","....CCCC....",".....CC.....",".....CC.....",".....M......","............"]},
+  fakeid: { pal:{ C:"#3ef2e0", W:"#e6e6f0", F:"#c68642", L:"#8d89a8" }, grid:[
+    "............","............",".CCCCCCCCCC.",".WWWWWWWWWW.",".WFFFWWWWWW.",".WFFFWLLLLW.",
+    ".WFFFWWWWWW.",".WWWWWLLLWW.",".WLLLLLLLLW.",".WWWWWWWWWW.","............","............"]},
+  lullaby: { pal:{ B:"#9fd8ff", E:"#111018", Y:"#ffc24a", S:"#6b3fa0", L:"#c7a26a" }, grid:[
+    "............","......BB....",".....BEBY...","..B.BBBBB...","..BBBBBBB...","...BBBBBB...",
+    "....BBBB....",".....LL.....","....SSSS....","....SSSS....","....SSSS....",".....SS....."]},
+  case_sealed: { pal:{ A:"#ffc24a", K:"#2a2838", D:"#15141e", G:"#ffc24a" }, grid:[
+    "............","....AAAA....","....A..A....",".KKKKKKKKKK.",".KDDDDDDDDK.",".KDDDGGDDDK.",
+    ".KDDDDDDDDK.",".KKKKKKKKKK.",".KDDDDDDDDK.",".KKKKKKKKKK.","............","............"]},
+  case_open: { pal:{ A:"#ffc24a", K:"#2a2838", D:"#15141e", R:"#ff4d5e", B:"#3ef2e0" }, grid:[
+    "............","....AAAA....","....A..A....",".KKKKKKKKKK.",".KDDDDDDDDK.",".KDDBBBDDRK.",
+    ".KDDBBBDDDK.",".KKKKKKKKKK.",".KDDDDDDDDK.",".KKKKKKKKKK.","............","............"]}
+};
+function iconURL(id){
+  const key = "icon:" + id;
+  if(spriteCache[key]) return spriteCache[key];
+  const ic = ICONS[id], n = ic.grid.length;
+  const cv = document.createElement("canvas"); cv.width = n + 2; cv.height = n + 2;
+  const g = cv.getContext("2d");
+  const filled = (x,y) => y>=0 && y<n && x>=0 && x<n && ic.pal[ic.grid[y][x]];
+  g.fillStyle = "#05040a";
+  for(let y=-1;y<=n;y++) for(let x=-1;x<=n;x++){
+    if(filled(x,y)) continue;
+    if(filled(x+1,y)||filled(x-1,y)||filled(x,y+1)||filled(x,y-1)) g.fillRect(x+1,y+1,1,1);
+  }
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+    const c = ic.pal[ic.grid[y][x]]; if(!c) continue;
+    g.fillStyle = c; g.fillRect(x+1,y+1,1,1);
+  }
+  return (spriteCache[key] = cv.toDataURL());
+}
+function iconImg(id, size){ return `<img class="px" src="${iconURL(id)}" width="${size}" height="${size}" alt="">`; }
+
 const heroSprite = s => (s && s.avatar === "f") ? "hero_f" : "hero_m";
 
 const BACKGROUNDS = {
@@ -398,7 +458,7 @@ function shop(list){
       meta:`${it.price}¢`,
       if: s => s.cred >= it.price,
       fx: s => { s.cred -= it.price; give(s,id); },
-      msg:`Bought ${it.name}.`, cls:"ok"
+      msg:`Bought ${it.name}.`, cls:"ok", icon:id
     };
   });
 }
@@ -1119,43 +1179,55 @@ function renderStatus(){
 
 function renderParty(){
   const pt = $("party");
-  if(!S || S.scene === "name"){ pt.hidden = true; pt.innerHTML = ""; return; }
+  if(!S || S.scene === "name"){ pt.hidden = true; pt.innerHTML = ""; pt.dataset.key = ""; return; }
+  if(!pt.querySelector(".members")){ pt.innerHTML = `<div class="members"></div><div class="loadout" hidden></div>`; pt.dataset.key = ""; }
+  pt.hidden = false;
   const members = [{ id:heroSprite(S), name:S.name, hero:true }]
     .concat((S.crew||[]).map(id => ({ id, name:shortName(id) })));
   const key = members.map(m => m.id + m.name).join("|");
-  if(pt.dataset.key === key && !pt.hidden) return;   // don't restart the animation every render
-  pt.dataset.key = key; pt.hidden = false;
-  pt.innerHTML = members.map((m, i) =>
-    `<figure class="${m.hero ? "hero" : ""}"><div class="bob" style="animation-delay:${(-i*0.45).toFixed(2)}s">${avatarImg(m.id, m.hero ? 72 : 56)}</div><figcaption>${esc(m.name)}</figcaption></figure>`
-  ).join("");
+  if(pt.dataset.key !== key){   // only rebuild when the party changes, so the bobbing doesn't restart
+    pt.dataset.key = key;
+    pt.querySelector(".members").innerHTML = members.map((m, i) =>
+      `<figure class="${m.hero ? "hero" : ""}"><div class="bob" style="animation-delay:${(-i*0.45).toFixed(2)}s">${avatarImg(m.id, m.hero ? 72 : 56)}</div><figcaption>${esc(m.name)}</figcaption></figure>`
+    ).join("");
+  }
+  renderLoadout(pt.querySelector(".loadout"));
 }
 
-function renderInv(isEnd){
-  const inv = $("inv"); inv.innerHTML = "";
-  if(!S || S.scene === "name" || S.scene === "bg" || S.scene === "title") return;
-  if(S.flags.hasCase && !isEnd){
-    const c = document.createElement("span"); c.className = "chip case";
-    c.textContent = S.flags.opened ? "▣ The Case (opened)" : "▣ The Case (sealed)"; inv.appendChild(c);
+const LOADOUT_SLOTS = 6;
+function renderLoadout(box){
+  const sc = SCENES[S.scene] || {};
+  const isEnd = !!sc.ending;
+  const slots = [];
+  if(S.flags.hasCase && !isEnd) slots.push({ icon: S.flags.opened ? "case_open" : "case_sealed",
+    name: S.flags.opened ? "The Case (opened)" : "The Case (sealed)", desc:"Don't open it.", cls:"case" });
+  for(const id of ["medpatch","smoke","spike","fakeid","lullaby"]){
+    if(has(S,id)) slots.push({ id, icon:id, name:ITEMS[id].name, desc:ITEMS[id].desc, n:S.inv[id], cls: id === "lullaby" ? "key" : "" });
   }
-  (S.crew||[]).forEach(id => {
-    const c = document.createElement("span"); c.className = "chip crew";
-    c.title = CREW[id].perk; c.textContent = "◆ " + shortName(id) + " · " + CREW[id].role;
-    inv.appendChild(c);
-  });
-  for(const id in S.inv){
-    const it = ITEMS[id]; if(!it) continue;
-    const c = document.createElement("span");
-    c.className = "chip" + (id === "lullaby" ? " key" : "");
-    c.title = it.desc;
-    c.textContent = `${it.name}${S.inv[id] > 1 ? " ×" + S.inv[id] : ""}`;
-    if(id === "medpatch" && S.hp < S.maxHp && !S.combat && !isEnd){
-      const b = document.createElement("button"); b.type = "button"; b.textContent = "use";
-      b.onclick = () => { take(S,"medpatch"); S.hp = Math.min(S.maxHp, S.hp+5); say(S,"Medpatch applied. +5 integrity.","ok"); quickRefresh(); };
-      c.appendChild(b);
+  if(S.scene === "bg"){ box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<div class="ltitle">Loadout</div><div class="slots"></div>`;
+  const grid = box.querySelector(".slots");
+  for(let i = 0; i < Math.max(LOADOUT_SLOTS, slots.length); i++){
+    const sl = slots[i], d = document.createElement("div");
+    d.className = "slot" + (sl ? " full " + sl.cls : "");
+    if(sl){
+      const usable = sl.id === "medpatch" && S.hp < S.maxHp && !S.combat && !isEnd;
+      d.innerHTML = iconImg(sl.icon, 32) + (sl.n > 1 ? `<span class="cnt">${sl.n}</span>` : "");
+      d.title = sl.name + ": " + sl.desc + (usable ? " (click to use)" : "");
+      d.setAttribute("aria-label", d.title);
+      if(usable){
+        d.classList.add("usable"); d.tabIndex = 0; d.setAttribute("role","button");
+        const use = () => { take(S,"medpatch"); S.hp = Math.min(S.maxHp, S.hp+5); say(S,"Medpatch applied. +5 integrity.","ok"); quickRefresh(); };
+        d.onclick = use;
+        d.onkeydown = e => { if(e.key === "Enter"){ e.preventDefault(); use(); } };
+      }
     }
-    inv.appendChild(c);
+    grid.appendChild(d);
   }
 }
+
+function renderInv(){ $("inv").innerHTML = ""; }   // crew and items now live in the party strip
 
 function quickRefresh(){ lastRendered = S.scene; render(); }
 
@@ -1289,7 +1361,9 @@ function showChoices(sc, isEnd){
     let meta = c.meta || "";
     if(c.check){ meta = `${STAT_NAMES[c.check.stat]} ${c.check.dc}+ · ${chance(S[c.check.stat], c.check.dc)}%`; }
     else if(!meta && c.time) meta = `+${c.time} min`;
-    box.appendChild(makeChoiceButton(i+1, c.t, meta, enabled, () => choose(c), c.cls));
+    const btn = makeChoiceButton(i+1, c.t, meta, enabled, () => choose(c), c.cls);
+    if(c.icon){ btn.classList.add("shopitem"); btn.querySelector(".k").insertAdjacentHTML("afterend", iconImg(c.icon, 36)); }
+    box.appendChild(btn);
   });
 }
 
